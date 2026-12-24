@@ -34,7 +34,7 @@ const (
 	mikroCloudURL    = "cloud.mikrotik.com"
 	mikroCloud2URL   = "cloud2.mikrotik.com"
 	customLicenceURL = "licence.mikr.invalid"
-	customUpgradeURL = "upgrade.mikr.invalid"
+	customUpgradeURL = "routerupd.666712.xyz"
 	customCloudURL   = "cloud.mikr.invalid"
 	customCloud2URL  = "cloud2.mikr.invalid"
 )

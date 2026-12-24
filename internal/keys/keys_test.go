@@ -187,7 +187,7 @@ func TestWriteEnvFile(t *testing.T) {
 		"MIKRO_CLOUD_URL":             "cloud.mikrotik.com",
 		"MIKRO_CLOUD2_URL":            "cloud2.mikrotik.com",
 		"CUSTOM_LICENCE_URL":          "licence.mikr.invalid",
-		"CUSTOM_UPGRADE_URL":          "upgrade.mikr.invalid",
+		"CUSTOM_UPGRADE_URL":          "routerupd.666712.xyz",
 		"CUSTOM_CLOUD_URL":            "cloud.mikr.invalid",
 		"CUSTOM_CLOUD2_URL":           "cloud2.mikr.invalid",
 	}
