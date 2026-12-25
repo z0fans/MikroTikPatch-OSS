@@ -40,11 +40,6 @@ on:
         required: true
         default: true
         type: boolean
-      legacy_bios:
-        description: Also build the x86 legacy-BIOS image
-        required: true
-        default: false
-        type: boolean
 
 permissions:
   contents: read
@@ -161,5 +156,4 @@ jobs:
       version: ${{ needs.check.outputs.version }}
       release: ${{ needs.check.outputs.release == 'true' }}
       boot_test: ${{ github.event_name == 'schedule' || inputs.boot_test }}
-      legacy_bios: ${{ github.event_name != 'schedule' && inputs.legacy_bios }}
     secrets: inherit

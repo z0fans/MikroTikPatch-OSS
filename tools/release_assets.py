@@ -196,7 +196,7 @@ def link(repo, tag, name):
     return f"[{name}](https://github.com/{repo}/releases/download/{tag}/{name})"
 
 
-def release_body(version, arch, channel, build_ts, changelog, repo, legacy):
+def release_body(version, arch, channel, build_ts, changelog, repo):
     tag = version if arch == "x86" else f"{version}-arm64"
     dt = datetime.datetime.fromtimestamp(build_ts, datetime.timezone.utc)
     build_time = f"{dt.strftime('%Y-%m-%d %H:%M:%S')} UTC ({build_ts})"
@@ -217,17 +217,10 @@ def release_body(version, arch, channel, build_ts, changelog, repo, legacy):
         lines.append(f"| Main package | {link(repo, tag, f'routeros-{version}-arm64.npk')} |")
         lines.append(f"| Extra packages\t | {link(repo, tag, f'all_packages-arm64-{version}.zip')} |")
     lines += ["</details>", "", "<details open><summary><strong>Cloud Hosted Router (CHR)</strong></summary>", ""]
-    if arch == "x86" and legacy:
-        lines += ["| Platform | UEFI | Legacy BIOS |", "|--------|------|-------------|"]
-        for label, ext in FORMATS:
-            uefi = f"chr-{version}.{ext}.zip"
-            bios = f"chr-{version}-legacy-bios.{ext}.zip"
-            lines.append(f"| {label} | {link(repo, tag, uefi)} | {link(repo, tag, bios)} |")
-    else:
-        lines += ["| Platform | UEFI |", "|--------|------|"]
-        for label, ext in FORMATS:
-            name = f"chr-{version}-arm64.{ext}.zip" if arch == "arm64" else f"chr-{version}.{ext}.zip"
-            lines.append(f"| {label} | {link(repo, tag, name)} |")
+    lines += ["| Platform | UEFI |", "|--------|------|"]
+    for label, ext in FORMATS:
+        name = f"chr-{version}-arm64.{ext}.zip" if arch == "arm64" else f"chr-{version}.{ext}.zip"
+        lines.append(f"| {label} | {link(repo, tag, name)} |")
     lines += ["</details>", "", "<details><summary><strong>Changelog</strong> (click to expand)</summary>", "", "<pre>"]
     lines.append(changelog.rstrip("\n"))
     lines += ["</pre>", "</details>", "", "> ISO Image / Install Image / Netinstall are not produced by this fork's build workflow."]
@@ -268,19 +261,11 @@ def main():
         shutil.copy2(src, os.path.join(dst, os.path.basename(src)))
         write_sha(os.path.join(dst, os.path.basename(src)))
 
-    legacy = os.path.exists(os.path.join(pub, f"chr-{version}-legacy-bios.img.zip"))
-    if legacy:
-        src = os.path.join(pub, f"chr-{version}-legacy-bios.img.zip")
-        shutil.copy2(src, os.path.join(x86, os.path.basename(src)))
-        write_sha(os.path.join(x86, os.path.basename(src)))
-
     with tempfile.TemporaryDirectory() as tmp:
         for src, prefix, firmware, dst in [
             (os.path.join(pub, f"chr-{version}.img.zip"), f"chr-{version}", "efi", x86),
             (os.path.join(pub, f"chr-{version}-arm64.img.zip"), f"chr-{version}-arm64", "efi", arm),
-        ] + ([
-            (os.path.join(pub, f"chr-{version}-legacy-bios.img.zip"), f"chr-{version}-legacy-bios", "bios", x86)
-        ] if legacy else []):
+        ]:
             make_formats(src, prefix, firmware, dst, tmp)
 
     for d in (x86, arm):
@@ -291,7 +276,7 @@ def main():
     changelog_path = os.path.join(pub, "CHANGELOG")
     changelog = open(changelog_path).read() if os.path.exists(changelog_path) else ""
     for arch, d in [("x86", x86), ("arm64", arm)]:
-        body = release_body(version, arch, args.channel, build_ts, changelog, args.repo, legacy)
+        body = release_body(version, arch, args.channel, build_ts, changelog, args.repo)
         with open(os.path.join(out, f"{arch}.md"), "w") as f:
             f.write(body)
         print(arch, len(os.listdir(d)), "files in", d, flush=True)
