@@ -98,8 +98,8 @@ jobs:
           tags=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName \
             --jq '.[].tagName' 2>/dev/null || true)
           released=false
-          if printf '%s\n' "$tags" | grep -qx "v$version"; then released=true; fi
-          latest=$(printf '%s\n' "$tags" | sed -e 's/^v//' | grep -E '^[0-9]+\.' \
+          if printf '%s\n' "$tags" | grep -Fx -e "$version" -e "v$version" >/dev/null; then released=true; fi
+          latest=$(printf '%s\n' "$tags" | sed -e 's/^v//' | grep -E '^[0-9]+\.[0-9]+(\.[0-9]+)?$' \
             | sort -V | tail -n 1 || true)
 
           build=false

@@ -85,6 +85,11 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             qemu-system-x86 qemu-system-arm ovmf qemu-efi-aarch64
 
+      - name: Install release packaging tools
+        if: ${{ inputs.release }}
+        run: |
+          sudo apt-get install -y --no-install-recommends qemu-utils
+
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
@@ -153,6 +158,21 @@ jobs:
           if [ "$BOOT_TEST" = "true" ]; then args+=(--boot-test --boot-test-timeout 1800); fi
           ./mikrotikpatch "${args[@]}"
 
+      - name: Prepare release assets
+        if: ${{ inputs.release }}
+        shell: bash
+        env:
+          VERSION: ${{ inputs.version }}
+          CHANNEL: ${{ vars.ROUTEROS_CHANNEL || 'stable' }}
+        run: |
+          set -euo pipefail
+          python3 tools/release_assets.py \
+            --version "$VERSION" \
+            --publish-dir "publish/$VERSION" \
+            --out-dir "release/$VERSION" \
+            --repo "$GITHUB_REPOSITORY" \
+            --channel "$CHANNEL"
+
       # List the checksums in the job summary so a downloaded asset can be
       # verified independently of the transfer.
       - name: Write the SHA-256 sums to the job summary
@@ -199,7 +219,7 @@ jobs:
           # npk files and image zips are already compressed
           compression-level: 0
 
-      - name: Create the GitHub release
+      - name: Create the GitHub releases
         if: ${{ inputs.release }}
         shell: bash
         env:
@@ -207,24 +227,35 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="v$VERSION"
-          dir="publish/$VERSION"
-          assets=("$dir"/routeros-*.npk "$dir"/all_packages-*.zip "$dir"/chr-*.img.zip)
           extra=()
           case "$VERSION" in *beta*|*rc*) extra+=(--prerelease) ;; esac
-          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
-            echo "release $tag already exists; uploading the assets"
-            gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
-          else
-            target=(--target "$GITHUB_SHA")
-            if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
-              # a tag without a release: attach the release to it
-              target=()
+          for arch in x86 arm64; do
+            if [ "$arch" = x86 ]; then
+              tag="$VERSION"
+              title="RouterOS $VERSION"
+            else
+              tag="$VERSION-arm64"
+              title="RouterOS $VERSION-arm64"
             fi
-            gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
-              --title "RouterOS $VERSION" --notes-file "$RUNNER_TEMP/release-notes.md" \
-              "${target[@]}" "${extra[@]}" "${assets[@]}"
-          fi
+            dir="release/$VERSION/$arch"
+            mapfile -t assets < <(find "$dir" -maxdepth 1 -type f | sort)
+            if [ "${#assets[@]}" -eq 0 ]; then
+              echo "::error::no release assets for $arch"
+              exit 1
+            fi
+            if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+              echo "release $tag already exists; uploading the assets"
+              gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "${assets[@]}"
+            else
+              target=(--target "$GITHUB_SHA")
+              if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" >/dev/null 2>&1; then
+                target=()
+              fi
+              gh release create "$tag" --repo "$GITHUB_REPOSITORY" \
+                --title "$title" --notes-file "release/$VERSION/$arch.md" \
+                "${target[@]}" "${extra[@]}" "${assets[@]}"
+            fi
+          done
 
       # Save the ISOs even when the build failed, so the next attempt resumes
       # from them instead of re-downloading from the slow CDN.
